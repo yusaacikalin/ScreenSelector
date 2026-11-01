@@ -22,7 +22,8 @@ namespace ScreenSelector
             }
 
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1(args.Contains("--minimized", StringComparer.OrdinalIgnoreCase)));
+            try { Application.Run(new Form1(args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))); }
+            finally { GoogleTranslateWebsite.Shutdown(); }
         }
 
         private static async Task ConnectSpotifyForSetupAsync(string[] args)

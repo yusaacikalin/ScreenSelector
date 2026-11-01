@@ -508,7 +508,7 @@ namespace ScreenSelector
             lblTranslationHint.Name = "lblTranslationHint";
             lblTranslationHint.Size = new Size(322, 15);
             lblTranslationHint.TabIndex = 0;
-            lblTranslationHint.Text = "Google Translate kaynak dili otomatik olarak da algılayabilir.";
+            lblTranslationHint.Text = "Çeviri, Google Translate web sayfasından alınır. İnternet bağlantısı gerekir.";
             // 
             // btnSwapLanguages
             // 

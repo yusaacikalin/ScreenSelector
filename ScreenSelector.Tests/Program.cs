@@ -10,6 +10,12 @@ internal static class Program
         {
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
+            if (args.Contains("--translation") || args.Contains("--web-translation"))
+            {
+                TranslationChecks.RunAsync().GetAwaiter().GetResult();
+                if (args.Contains("--web-translation")) TranslationChecks.CheckWebsiteAsync().GetAwaiter().GetResult();
+                return 0;
+            }
             if (args.Contains("--media-readonly"))
             {
                 var song = new CurrentSongService(() => "").CaptureAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -32,7 +38,7 @@ internal static class Program
             CheckRendering();
             CheckExpansionObstacles();
             DialogLayoutChecks.RunAsync().GetAwaiter().GetResult();
-            CheckTranslationResponses();
+            TranslationChecks.RunAsync().GetAwaiter().GetResult();
             CheckLineTranslationAsync().GetAwaiter().GetResult();
             CheckOcrAsync().GetAwaiter().GetResult();
             CheckMenuScreenshotAsync(args.FirstOrDefault(arg => !arg.StartsWith("--")) ??
@@ -47,30 +53,7 @@ internal static class Program
             Console.Error.WriteLine(ex);
             return 1;
         }
-    }
-
-    private static void CheckTranslationResponses()
-    {
-        using var sameLanguage = System.Text.Json.JsonDocument.Parse("""
-            {"responseData":{"translatedText":"PLEASE SELECT TWO DISTINCT LANGUAGES"},"responseStatus":400}
-            """);
-        var result = TranslationService.ParseMyMemoryResult(sameLanguage.RootElement, "Bu bilgisayar", "auto", "tr");
-        Require(result.Text == "Bu bilgisayar", "A service error replaced an already-Turkish label");
-        using var failed = System.Text.Json.JsonDocument.Parse("""
-            {"responseData":{"translatedText":"REQUEST LIMIT EXCEEDED"},"responseStatus":"429"}
-            """);
-        try
-        {
-            TranslationService.ParseMyMemoryResult(failed.RootElement, "Your computer", "en", "tr");
-            throw new Exception("A service failure was accepted as translation text");
-        }
-        catch (InvalidOperationException) { }
-        using var success = System.Text.Json.JsonDocument.Parse("""
-            {"responseData":{"translatedText":"Bilgisayarınız","detectedLanguage":"en"},"responseStatus":200}
-            """);
-        Require(TranslationService.ParseMyMemoryResult(success.RootElement, "Your computer", "en", "tr").Text ==
-            "Bilgisayarınız", "A valid translation was rejected");
-        Console.WriteLine("PASS: translation service errors are not rendered as translated text");
+        finally { GoogleTranslateWebsite.Shutdown(); }
     }
 
     private static void CheckWordGrouping()

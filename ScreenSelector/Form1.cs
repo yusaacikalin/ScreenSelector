@@ -107,6 +107,19 @@ namespace ScreenSelector
             ConfigureLanguageCombo(cmbSourceLanguage, 28);
             ConfigureLanguageCombo(cmbTargetLanguage, 387);
             ConfigureTranslateShortcutCard();
+            cardTranslation.Height = 224;
+            lblTranslationHint.Text = "Çeviri, Google Translate web sayfasından alınır. İnternet bağlantısı gerekir.";
+            var googlePageLink = new LinkLabel
+            {
+                Text = "Google sayfasını aç", AutoSize = true, Location = new Point(28, 185),
+                Font = new Font("Segoe UI", 9F), LinkColor = Color.FromArgb(91, 76, 230)
+            };
+            googlePageLink.LinkClicked += async (_, _) =>
+            {
+                try { await GoogleTranslateWebsite.ShowPageAsync(); }
+                catch (Exception ex) { MessageBox.Show(this, ex.Message, "Google Çeviri", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+            };
+            cardTranslation.Controls.Add(googlePageLink);
 
             StyleCardTitle(lblStartupTitle, "Başlangıç davranışı", 28, 20);
             StyleDescription(lblStartupDescription,
@@ -637,7 +650,7 @@ namespace ScreenSelector
 
             SelectLanguage(cmbSourceLanguage, target.Code);
             SelectLanguage(cmbTargetLanguage, source.Code);
-            lblTranslationHint.Text = "Google Translate kaynak dili otomatik olarak da algılayabilir.";
+            lblTranslationHint.Text = "Çeviri, Google Translate web sayfasından alınır. İnternet bağlantısı gerekir.";
         }
 
         private void startup_CheckedChanged(object? sender, EventArgs e)
