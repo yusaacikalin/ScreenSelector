@@ -16,6 +16,11 @@ public enum HotkeyModifiers : uint
 
 public sealed class AppSettings
 {
+    internal const int DefaultPhoneCodeNotificationSeconds = 4;
+    internal const int MinPhoneCodeNotificationSeconds = 1;
+    internal const int MaxPhoneCodeNotificationSeconds = 60;
+    private int _phoneCodeNotificationSeconds = DefaultPhoneCodeNotificationSeconds;
+
     public int SettingsSchema { get; set; } = 2;
     public Keys HotkeyKey { get; set; } = Keys.Space;
     public HotkeyModifiers HotkeyModifiers { get; set; } = HotkeyModifiers.Control | HotkeyModifiers.Shift;
@@ -24,6 +29,13 @@ public sealed class AppSettings
     public string TranslateHotkeyLanguage { get; set; } = "tr";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
+    public bool CopyPhoneCodes { get; set; }
+    public string PhoneCodeSenders { get; set; } = string.Empty;
+    public int PhoneCodeNotificationSeconds
+    {
+        get => _phoneCodeNotificationSeconds;
+        set => _phoneCodeNotificationSeconds = Math.Clamp(value, MinPhoneCodeNotificationSeconds, MaxPhoneCodeNotificationSeconds);
+    }
     public string SourceLanguage { get; set; } = "auto";
     public string TargetLanguage { get; set; } = "tr";
     public string AudDToken { get; set; } = string.Empty;

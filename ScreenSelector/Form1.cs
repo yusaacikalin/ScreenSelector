@@ -77,11 +77,14 @@ namespace ScreenSelector
             ConfigureNavButton(btnNavSelection, "▣  Seçim", 126, sidebarText, sidebarBackground);
             ConfigureNavButton(btnNavTranslation, "文  Çeviri", 178, sidebarText, sidebarBackground);
             ConfigureNavButton(btnNavMusic, "♫  Şarkı", 230, sidebarText, sidebarBackground);
-            ConfigureNavButton(btnNavSettings, "⚙  Ayarlar", 282, sidebarText, sidebarBackground);
+            ConfigureNavButton(_phoneCodesNav, "▤  Telefon Kodları", 282, sidebarText, sidebarBackground);
+            ConfigureNavButton(btnNavSettings, "⚙  Ayarlar", 334, sidebarText, sidebarBackground);
             btnNavSelection.TabIndex = 0;
             btnNavTranslation.TabIndex = 1;
             btnNavMusic.TabIndex = 2;
-            btnNavSettings.TabIndex = 3;
+            _phoneCodesNav.TabIndex = 3;
+            btnNavSettings.TabIndex = 4;
+            ConfigurePhoneCodesPage();
 
             StyleCardTitle(lblHotkeyTitle, "Seçim kısayolu", 28, 20);
             StyleFieldLabel(lblShortcutLabel, "Etkin kısayol", 345, 65);
@@ -309,8 +312,10 @@ namespace ScreenSelector
             txtShortcut.Text = FormatShortcut(_settings.HotkeyModifiers, _settings.HotkeyKey);
             txtTranslateShortcut.Text = FormatShortcut(_settings.TranslateHotkeyModifiers, _settings.TranslateHotkeyKey);
             LoadMusicSettings();
+            LoadPhoneCodeSettings();
             _loadingSettings = false;
             _settingsLoaded = true;
+            UpdatePhoneCodeMonitoring();
 
             RegisterCurrentHotkey(showError: true);
             RegisterTranslateHotkey(showError: true);
@@ -691,7 +696,7 @@ namespace ScreenSelector
             page.BringToFront();
             panelPages.ResumeLayout(true);
 
-            foreach (var button in new[] { btnNavSelection, btnNavTranslation, btnNavMusic, btnNavSettings })
+            foreach (var button in new[] { btnNavSelection, btnNavTranslation, btnNavMusic, _phoneCodesNav, btnNavSettings })
             {
                 var selected = button == navigationButton;
                 button.BackColor = selected ? Color.FromArgb(45, 51, 77) : Color.FromArgb(20, 24, 38);
@@ -745,6 +750,7 @@ namespace ScreenSelector
             NativeMethods.UnregisterHotKey(Handle, HotkeyId);
             NativeMethods.UnregisterHotKey(Handle, TranslateHotkeyId);
             CloseMusicServices();
+            ClosePhoneCodes();
             _selectionSession?.Dispose();
             _selectionSession = null;
             notifyIcon.Visible = false;

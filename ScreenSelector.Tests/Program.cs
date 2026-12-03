@@ -8,6 +8,12 @@ internal static class Program
     {
         try
         {
+            if (args.Contains("--phone-codes") || args.Contains("--phone-codes-adb"))
+            {
+                PhoneCodeChecks.Run();
+                if (args.Contains("--phone-codes-adb")) PhoneCodeChecks.ProbeConnectedPhoneAsync().GetAwaiter().GetResult();
+                return 0;
+            }
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             if (args.Contains("--translation") || args.Contains("--web-translation"))
@@ -27,6 +33,7 @@ internal static class Program
                 MusicChecks.CheckLiveSpotifyAsync().GetAwaiter().GetResult();
                 return 0;
             }
+            PhoneCodeChecks.Run();
             if (!args.Contains("--skip-music")) MusicChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--music"))
             {
