@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace ScreenSelector;
 
-internal sealed class PhoneCodeInbox(string serial, long startedAt)
+internal sealed class PhoneCodeInbox(string serial, long phoneTimeAtStart)
 {
     private const long MessageLifetimeMilliseconds = 120_000;
     private readonly Stopwatch _elapsed = Stopwatch.StartNew();
@@ -14,7 +14,7 @@ internal sealed class PhoneCodeInbox(string serial, long startedAt)
     internal async Task<(PhoneSms Message, string Code)?> FindLatestAsync(AdbPhoneSms adb, string? senderFilter,
         CancellationToken cancellationToken)
     {
-        var since = Math.Max(startedAt, startedAt + _elapsed.ElapsedMilliseconds - MessageLifetimeMilliseconds);
+        var since = phoneTimeAtStart + _elapsed.ElapsedMilliseconds - MessageLifetimeMilliseconds;
         var messages = await adb.ReadInboxAsync(serial, since, cancellationToken).ConfigureAwait(false);
         _examined.IntersectWith(messages.Select(message => message.Id));
         var allowedSenders = ParseSenders(senderFilter);

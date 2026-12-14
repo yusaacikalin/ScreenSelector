@@ -150,7 +150,6 @@ public partial class Form1
             var adb = AdbPhoneSms.Find();
             if (adb is null)
             {
-                _phoneCodeInbox = null;
                 _phoneCodeConnection.Text = "ADB bulunamadı. Android SDK Platform-Tools kurulumunu kontrol edin.";
                 return;
             }
@@ -159,16 +158,15 @@ public partial class Form1
             poll.Token.ThrowIfCancellationRequested();
             if (serial is null || !_settings.CopyPhoneCodes)
             {
-                _phoneCodeInbox = null;
                 _phoneCodeConnection.Text = status;
                 return;
             }
 
             if (_phoneCodeInbox?.Serial != serial)
             {
-                var startedAt = await adb.ReadPhoneTimeAsync(serial, poll.Token);
+                var phoneTime = await adb.ReadPhoneTimeAsync(serial, poll.Token);
                 poll.Token.ThrowIfCancellationRequested();
-                _phoneCodeInbox = new PhoneCodeInbox(serial, startedAt);
+                _phoneCodeInbox = new PhoneCodeInbox(serial, phoneTime);
             }
 
             if (_translatingSelection) return;
