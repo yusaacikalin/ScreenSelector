@@ -4,20 +4,23 @@ namespace ScreenSelector;
 
 internal static class EDevletLoginHistory
 {
-    internal static readonly TimeSpan Window = TimeSpan.FromMinutes(3);
     internal const string LoginHost = "giris.turkiye.gov.tr";
 
-    internal static DateTimeOffset? FindRecentVisit(DateTimeOffset now) =>
-        Max(FindRecentVisit(now, ChromiumHistoryPaths()), FindFirefoxVisit(now, FirefoxHistoryPaths()));
+    internal static DateTimeOffset? FindRecentVisit(DateTimeOffset now, int minutes) =>
+        Max(FindRecentVisit(now, ChromiumHistoryPaths(), minutes),
+            FindFirefoxVisit(now, FirefoxHistoryPaths(), minutes));
 
-    internal static DateTimeOffset? FindRecentVisit(DateTimeOffset now, IEnumerable<string> paths)
-        => FindVisit(now, paths, false);
+    internal static DateTimeOffset? FindRecentVisit(DateTimeOffset now, IEnumerable<string> paths, int minutes)
+        => FindVisit(now, paths, minutes, false);
 
-    internal static DateTimeOffset? FindFirefoxVisit(DateTimeOffset now, IEnumerable<string> paths)
-        => FindVisit(now, paths, true);
+    internal static DateTimeOffset? FindFirefoxVisit(DateTimeOffset now, IEnumerable<string> paths, int minutes)
+        => FindVisit(now, paths, minutes, true);
 
-    private static DateTimeOffset? FindVisit(DateTimeOffset now, IEnumerable<string> paths, bool firefox)
+    private static DateTimeOffset? FindVisit(DateTimeOffset now, IEnumerable<string> paths, int minutes, bool firefox)
     {
+        if (minutes is < AppSettings.MinAutoApprovalMinutes or > AppSettings.MaxAutoApprovalMinutes)
+            return null;
+        var window = TimeSpan.FromMinutes(minutes);
         DateTimeOffset? latest = null;
         foreach (var path in paths)
         {
@@ -51,7 +54,7 @@ internal static class EDevletLoginHistory
                       ORDER BY visits.visit_time DESC LIMIT 40
                       """;
                 command.Parameters.AddWithValue("$since",
-                    firefox ? (now - Window).ToUnixTimeMilliseconds() * 1000 : ToChromeTime(now - Window));
+                    firefox ? (now - window).ToUnixTimeMilliseconds() * 1000 : ToChromeTime(now - window));
                 using var rows = command.ExecuteReader();
                 while (rows.Read())
                 {
@@ -59,7 +62,7 @@ internal static class EDevletLoginHistory
                     var visit = firefox
                         ? DateTimeOffset.FromUnixTimeMilliseconds(rows.GetInt64(1) / 1000)
                         : FromChromeTime(rows.GetInt64(1));
-                    if (visit > now || now - visit > Window) continue;
+                    if (visit > now || now - visit > window) continue;
                     if (latest is null || visit > latest) latest = visit;
                     break;
                 }

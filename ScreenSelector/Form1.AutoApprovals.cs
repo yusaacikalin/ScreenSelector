@@ -8,6 +8,7 @@ public partial class Form1
     private readonly Button _autoApprovalsNav = new() { Name = "btnNavAutoApprovals" };
     private readonly FlowLayoutPanel _autoApprovalsPage = new() { Name = "pageAutoApprovals" };
     private readonly CheckBox _enableAutoApprovals = new();
+    private readonly NumericUpDown _approvalMinutes = new();
     private readonly TextBox _approvalSerial = new();
     private readonly Button _selectApprovalPhone = new();
     private readonly Button _installApprovalHelper = new();
@@ -32,13 +33,13 @@ public partial class Form1
         _autoApprovalsPage.VisibleChanged += (_, _) => UpdateAutoApprovalMonitoring();
         panelPages.Controls.Add(_autoApprovalsPage);
 
-        var card = new Panel { BackColor = Color.White, Size = new Size(682, 451) };
+        var card = new Panel { BackColor = Color.White, Size = new Size(682, 514) };
         _autoApprovalsPage.Controls.Add(card);
         var title = new Label();
         StyleCardTitle(title, "e-Devlet mobil onayı", 28, 20);
         card.Controls.Add(title);
         ApprovalText(card, new Label(),
-            "Bağlı telefondaki e-Devlet bildiriminin doğrudan onay eylemi, giriş sayfası Chrome, Edge, Brave veya Firefox'ta son 3 dakika içinde açıldıysa çalıştırılır.", 55);
+            "Bağlı telefondaki e-Devlet bildiriminin doğrudan onay eylemi, giriş sayfası Chrome, Edge, Brave veya Firefox'ta seçtiğiniz süre içinde açıldıysa çalıştırılır.", 55);
 
         _enableAutoApprovals.AutoSize = true;
         _enableAutoApprovals.Font = new Font("Segoe UI Semibold", 10);
@@ -54,10 +55,28 @@ public partial class Form1
         };
         card.Controls.Add(_enableAutoApprovals);
 
+        var minutesLabel = new Label();
+        StyleFieldLabel(minutesLabel, "Girişten sonra onay süresi (dakika)", 28, 158);
+        card.Controls.Add(minutesLabel);
+        _approvalMinutes.SetBounds(314, 153, 75, 29);
+        _approvalMinutes.Font = new Font("Segoe UI", 10);
+        _approvalMinutes.Minimum = AppSettings.MinAutoApprovalMinutes;
+        _approvalMinutes.Maximum = AppSettings.MaxAutoApprovalMinutes;
+        _approvalMinutes.AccessibleName = minutesLabel.Text;
+        _approvalMinutes.ValueChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            _settings.AutoApprovalMinutes = (int)_approvalMinutes.Value;
+            SaveSettings();
+            _approvalPoll?.Cancel();
+            UpdateAutoApprovalMonitoring();
+        };
+        card.Controls.Add(_approvalMinutes);
+
         var serialLabel = new Label();
-        StyleFieldLabel(serialLabel, "İzin verilen telefonun ADB seri numarası", 28, 156);
+        StyleFieldLabel(serialLabel, "İzin verilen telefonun ADB seri numarası", 28, 207);
         card.Controls.Add(serialLabel);
-        _approvalSerial.SetBounds(28, 181, 398, 30);
+        _approvalSerial.SetBounds(28, 232, 398, 30);
         _approvalSerial.Font = new Font("Segoe UI", 10);
         _approvalSerial.BorderStyle = BorderStyle.FixedSingle;
         _approvalSerial.BackColor = Color.FromArgb(247, 248, 252);
@@ -72,21 +91,21 @@ public partial class Form1
         };
         card.Controls.Add(_approvalSerial);
 
-        _selectApprovalPhone.SetBounds(437, 180, 211, 32);
+        _selectApprovalPhone.SetBounds(437, 231, 211, 32);
         _selectApprovalPhone.Text = "Bağlı telefonu seç";
         _selectApprovalPhone.Click += async (_, _) => await SelectApprovalPhoneAsync();
         card.Controls.Add(_selectApprovalPhone);
 
-        _installApprovalHelper.SetBounds(28, 236, 245, 36);
+        _installApprovalHelper.SetBounds(28, 287, 245, 36);
         _installApprovalHelper.Text = "Telefon yardımcısını kur";
         _installApprovalHelper.Click += async (_, _) => await InstallApprovalHelperAsync();
         card.Controls.Add(_installApprovalHelper);
         ApprovalText(card, new Label(),
-            "Kurulum, telefona yalnızca bildirim eylemleri için bir yardımcı yükler ve bildirim erişimi verir. Onay eylemi yoksa bildirim otomatik yanıtlanmaz.", 284);
+            "Kurulum, telefona yalnızca bildirim eylemleri için bir yardımcı yükler ve bildirim erişimi verir. Onay eylemi yoksa bildirim otomatik yanıtlanmaz.", 335);
         ApprovalText(card, new Label(),
-            "Sabit eşleşme: https://giris.turkiye.gov.tr/Giris/ • Android paketi: tr.gov.turkiye.edevlet.kapisi • Süre: 3 dakika", 340);
-        ApprovalText(card, _approvalConnection, "ADB bağlantısı kontrol ediliyor…", 389);
-        ApprovalText(card, _approvalActivity, "Otomatik onay kapalı.", 417);
+            "Sabit eşleşme: https://giris.turkiye.gov.tr/Giris/ • Android paketi: tr.gov.turkiye.edevlet.kapisi", 391);
+        ApprovalText(card, _approvalConnection, "ADB bağlantısı kontrol ediliyor…", 447);
+        ApprovalText(card, _approvalActivity, "Otomatik onay kapalı.", 476);
 
         components.Add(_approvalTimer);
         _approvalTimer.Tick += async (_, _) => await RefreshAutoApprovalsAsync();
@@ -103,6 +122,7 @@ public partial class Form1
     private void LoadAutoApprovalSettings()
     {
         _approvalSerial.Text = _settings.AutoApprovalPhoneSerial;
+        _approvalMinutes.Value = _settings.AutoApprovalMinutes;
         _enableAutoApprovals.Checked = _settings.AutoApproveEDevlet;
         _approvalActivity.Text = _settings.AutoApproveEDevlet ? "e-Devlet giriş ziyareti bekleniyor." : "Otomatik onay kapalı.";
     }
@@ -181,20 +201,23 @@ public partial class Form1
                 _approvalActivity.Text = "Bağlı telefonun seri numarası ayardaki değerle eşleşmiyor.";
                 return;
             }
-            var visit = await Task.Run(() => EDevletLoginHistory.FindRecentVisit(DateTimeOffset.UtcNow), poll.Token);
+            var minutes = _settings.AutoApprovalMinutes;
+            var visit = await Task.Run(() => EDevletLoginHistory.FindRecentVisit(DateTimeOffset.UtcNow, minutes), poll.Token);
             poll.Token.ThrowIfCancellationRequested();
             if (visit is null)
             {
-                _approvalActivity.Text = "Son 3 dakikada e-Devlet giriş sayfası açılmadı.";
+                _approvalActivity.Text = $"Son {minutes} dakikada e-Devlet giriş sayfası açılmadı.";
                 return;
             }
-            var result = await adb.CheckEDevletApprovalAsync(serial, visit.Value, poll.Token);
+            if (minutes != _settings.AutoApprovalMinutes) return;
+            var result = await adb.CheckEDevletApprovalAsync(serial, visit.Value, minutes, poll.Token);
             poll.Token.ThrowIfCancellationRequested();
             if (result is 1 or 6) _lastAutoApproval = DateTimeOffset.Now;
             _approvalActivity.Text = result switch
             {
                 1 => $"Onay eylemi gönderildi; telefon bildirimi kaldırıldı ({DateTime.Now:t}).",
-                2 when _lastAutoApproval is not null && DateTimeOffset.Now - _lastAutoApproval < TimeSpan.FromMinutes(3)
+                2 when _lastAutoApproval is not null &&
+                       DateTimeOffset.Now - _lastAutoApproval < TimeSpan.FromMinutes(minutes)
                     => $"Son onay eylemi gönderildi ({_lastAutoApproval.Value.LocalDateTime:t}).",
                 2 => "Doğrudan onay eylemi olan yeni e-Devlet bildirimi bekleniyor.",
                 3 => "Telefon yardımcısının bildirim erişimi yok. Kurulum düğmesini kullanın.",

@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 using ScreenSelector;
 
 internal static class AutoApprovalChecks
@@ -23,16 +24,20 @@ internal static class AutoApprovalChecks
                 Insert(db, 3, "https://www.turkiye.gov.tr/", now.AddSeconds(-30));
                 Insert(db, 4, "https://giris.turkiye.gov.tr/Giris/gir", now.AddMinutes(-4));
             }
-            Require(EDevletLoginHistory.FindRecentVisit(now, [path]) is null,
+            Require(EDevletLoginHistory.FindRecentVisit(now, [path], 3) is null,
                 "A spoofed host, HTTP URL, main site or stale visit authorized approval.");
+            Require(EDevletLoginHistory.FindRecentVisit(now, [path], 5) == now.AddMinutes(-4),
+                "A configured five-minute window did not include the older login visit.");
+            Require(EDevletLoginHistory.FindRecentVisit(now, [path], 0) is null,
+                "An invalid window authorized approval.");
             using (var db = new SqliteConnection($"Data Source={path}"))
             {
                 db.Open();
                 Insert(db, 5, "https://giris.turkiye.gov.tr/Giris/gir", now.AddSeconds(-75));
             }
-            var found = EDevletLoginHistory.FindRecentVisit(now, [path]);
+            var found = EDevletLoginHistory.FindRecentVisit(now, [path], 3);
             Require(found == now.AddSeconds(-75), "A fresh login visit was not detected.");
-            Require(EDevletLoginHistory.FindRecentVisit(now.AddMinutes(3), [path]) is null,
+            Require(EDevletLoginHistory.FindRecentVisit(now.AddMinutes(3), [path], 3) is null,
                 "An expired visit still authorized approval.");
             using (var db = new SqliteConnection($"Data Source={path}"))
             {
@@ -48,9 +53,18 @@ internal static class AutoApprovalChecks
                 command.Parameters.AddWithValue("$visit", now.AddSeconds(-45).ToUnixTimeMilliseconds() * 1000);
                 command.ExecuteNonQuery();
             }
-            Require(EDevletLoginHistory.FindFirefoxVisit(now, [path]) == now.AddSeconds(-45),
+            Require(EDevletLoginHistory.FindFirefoxVisit(now, [path], 3) == now.AddSeconds(-45),
                 "A fresh Firefox login visit was not detected.");
-            Require(!new AppSettings().AutoApproveEDevlet, "Automatic approval must be off by default.");
+            var settings = new AppSettings();
+            Require(!settings.AutoApproveEDevlet && settings.AutoApprovalMinutes == 3,
+                "Automatic approval must be off with a three-minute default.");
+            settings.AutoApprovalMinutes = 5;
+            Require(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))?.AutoApprovalMinutes == 5,
+                "The selected approval window was not persisted.");
+            settings.AutoApprovalMinutes = 0;
+            Require(settings.AutoApprovalMinutes == 1, "A low approval window was not clamped.");
+            settings.AutoApprovalMinutes = 100;
+            Require(settings.AutoApprovalMinutes == 15, "A high approval window was not clamped.");
             Require(!EDevletLoginHistory.IsLoginUrl("https://giris.turkiye.gov.tr@evil.example/Giris/"),
                 "URL user-info spoofing was accepted.");
             Console.WriteLine("PASS: e-Devlet browser history age, origin and default-off policy");

@@ -19,7 +19,11 @@ public sealed class AppSettings
     internal const int DefaultPhoneCodeNotificationSeconds = 4;
     internal const int MinPhoneCodeNotificationSeconds = 1;
     internal const int MaxPhoneCodeNotificationSeconds = 60;
+    internal const int DefaultAutoApprovalMinutes = 3;
+    internal const int MinAutoApprovalMinutes = 1;
+    internal const int MaxAutoApprovalMinutes = 15;
     private int _phoneCodeNotificationSeconds = DefaultPhoneCodeNotificationSeconds;
+    private int _autoApprovalMinutes = DefaultAutoApprovalMinutes;
 
     public int SettingsSchema { get; set; } = 2;
     public Keys HotkeyKey { get; set; } = Keys.Space;
@@ -33,6 +37,11 @@ public sealed class AppSettings
     public bool DismissPhoneCodeNotification { get; set; } = true;
     public bool AutoApproveEDevlet { get; set; }
     public string AutoApprovalPhoneSerial { get; set; } = string.Empty;
+    public int AutoApprovalMinutes
+    {
+        get => _autoApprovalMinutes;
+        set => _autoApprovalMinutes = Math.Clamp(value, MinAutoApprovalMinutes, MaxAutoApprovalMinutes);
+    }
     public string PhoneCodeSenders { get; set; } = string.Empty;
     public int PhoneCodeNotificationSeconds
     {

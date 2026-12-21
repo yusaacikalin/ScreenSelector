@@ -133,11 +133,13 @@ internal sealed class AdbPhoneSms(string executable)
         }
     }
 
-    internal async Task<int> CheckEDevletApprovalAsync(string serial, DateTimeOffset visit,
+    internal async Task<int> CheckEDevletApprovalAsync(string serial, DateTimeOffset visit, int minutes,
         CancellationToken cancellationToken)
     {
+        if (minutes is < AppSettings.MinAutoApprovalMinutes or > AppSettings.MaxAutoApprovalMinutes)
+            throw new ArgumentOutOfRangeException(nameof(minutes));
         var command = FormattableString.Invariant(
-            $"am broadcast -a com.screenselector.approvals.CHECK -n com.screenselector.approvals/.ApprovalReceiver --el visit {visit.ToUnixTimeMilliseconds()}");
+            $"am broadcast -a com.screenselector.approvals.CHECK -n com.screenselector.approvals/.ApprovalReceiver --el visit {visit.ToUnixTimeMilliseconds()} --ei minutes {minutes}");
         var result = await RunAsync(cancellationToken, ["-s", serial, "shell", command]).ConfigureAwait(false);
         var marker = "result=";
         var index = result.LastIndexOf(marker, StringComparison.Ordinal);

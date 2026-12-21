@@ -9,9 +9,10 @@ public final class ApprovalReceiver extends BroadcastReceiver {
         ApprovalListener listener = ApprovalListener.active;
         if (listener == null) { setResultCode(3); return; }
         long visit = intent.getLongExtra("visit", 0);
+        int minutes = intent.getIntExtra("minutes", 3);
         long now = System.currentTimeMillis();
         try {
-            setResultCode(listener.approve(visit, now));
+            setResultCode(listener.approve(visit, now, minutes));
         } catch (RuntimeException ignored) {
             setResultCode(5);
         }

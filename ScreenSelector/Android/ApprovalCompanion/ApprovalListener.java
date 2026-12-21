@@ -9,6 +9,8 @@ import java.util.Locale;
 
 public final class ApprovalListener extends NotificationListenerService {
     private static final String EDEVLET_PACKAGE = "tr.gov.turkiye.edevlet.kapisi";
+    private static final int MIN_MINUTES = 1;
+    private static final int MAX_MINUTES = 15;
     static volatile ApprovalListener active;
 
     @Override public void onListenerConnected() { active = this; }
@@ -16,14 +18,15 @@ public final class ApprovalListener extends NotificationListenerService {
     @Override public void onDestroy() { active = null; super.onDestroy(); }
 
     // 1 = dispatched, 2 = no matching action, 4 = ambiguous, 5 = send failed.
-    int approve(long visit, long now) {
-        if (visit <= 0 || visit > now || now - visit > 180000) return 2;
+    int approve(long visit, long now, int minutes) {
+        long window = windowMillis(minutes);
+        if (window < 0 || visit <= 0 || visit > now || now - visit > window) return 2;
         StatusBarNotification match = null;
         Notification.Action selected = null;
         for (StatusBarNotification item : getActiveNotifications()) {
             if (!EDEVLET_PACKAGE.equals(item.getPackageName())) continue;
             if (item.getPostTime() < visit - 5000 || item.getPostTime() > now ||
-                    now - item.getPostTime() > 180000) continue;
+                    now - item.getPostTime() > window) continue;
             Notification notification = item.getNotification();
             if (notification == null || notification.actions == null || notification.extras == null) continue;
             int blocked = Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR |
@@ -60,6 +63,10 @@ public final class ApprovalListener extends NotificationListenerService {
         } catch (RuntimeException | InterruptedException ex) {
             return 6;
         }
+    }
+
+    static long windowMillis(int minutes) {
+        return minutes < MIN_MINUTES || minutes > MAX_MINUTES ? -1 : minutes * 60000L;
     }
 
     static boolean isLoginText(String text) {
