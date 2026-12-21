@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 namespace ScreenSelector;
 
 internal sealed record PhoneSms(long Id, long ReceivedAt, string Sender);
+internal sealed record BonusApprovalNotice(string Token, string Title, string Body, DateTimeOffset Posted);
 
 internal sealed class AdbPhoneSms(string executable)
 {
@@ -141,9 +142,71 @@ internal sealed class AdbPhoneSms(string executable)
         var command = FormattableString.Invariant(
             $"am broadcast -a com.screenselector.approvals.CHECK -n com.screenselector.approvals/.ApprovalReceiver --el visit {visit.ToUnixTimeMilliseconds()} --ei minutes {minutes}");
         var result = await RunAsync(cancellationToken, ["-s", serial, "shell", command]).ConfigureAwait(false);
+        return BroadcastResultCode(result);
+    }
+
+    internal async Task<(BonusApprovalNotice? Notice, int State)> ReadBonusApprovalAsync(string serial,
+        CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(cancellationToken,
+            ["-s", serial, "shell", "am broadcast -a com.screenselector.approvals.BONUS_PREVIEW -n com.screenselector.approvals/.ApprovalReceiver"])
+            .ConfigureAwait(false);
+        return ParseBonusPreview(result, DateTimeOffset.UtcNow);
+    }
+
+    internal static (BonusApprovalNotice? Notice, int State) ParseBonusPreview(string result, DateTimeOffset now)
+    {
+        var state = BroadcastResultCode(result);
+        if (state != 1) return (null, state);
+        var marker = "data=\"";
+        var start = result.LastIndexOf(marker, StringComparison.Ordinal);
+        if (start < 0) return (null, 5);
+        start += marker.Length;
+        var end = result.IndexOf('"', start);
+        if (end < 0) return (null, 5);
+        var fields = result[start..end].Split('.');
+        if (fields.Length != 5 || fields[0] != "B1" ||
+            !long.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var posted) ||
+            !Regex.IsMatch(fields[2], "^[0-9a-f]{32}$")) return (null, 5);
+        try
+        {
+            var when = DateTimeOffset.FromUnixTimeMilliseconds(posted);
+            if (when > now || now - when > TimeSpan.FromMinutes(5)) return (null, 2);
+            var title = Decode(fields[3]);
+            var body = Decode(fields[4]);
+            if (title.Length is < 1 or > 200 || body.Length is < 1 or > 2048) return (null, 5);
+            return (new BonusApprovalNotice(fields[2], title, body, when), 1);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentOutOfRangeException or DecoderFallbackException)
+        {
+            return (null, 5);
+        }
+    }
+
+    internal async Task<int> ApproveBonusAsync(string serial, string token, CancellationToken cancellationToken)
+    {
+        if (!Regex.IsMatch(token, "^[0-9a-f]{32}$")) throw new ArgumentException("Geçersiz onay isteği.", nameof(token));
+        var result = await RunAsync(cancellationToken,
+            ["-s", serial, "shell",
+                $"am broadcast -a com.screenselector.approvals.BONUS_APPROVE -n com.screenselector.approvals/.ApprovalReceiver --es token {token}"])
+            .ConfigureAwait(false);
+        return BroadcastResultCode(result);
+    }
+
+    internal static int BroadcastResultCode(string result)
+    {
         var marker = "result=";
         var index = result.LastIndexOf(marker, StringComparison.Ordinal);
-        return index < 0 || !int.TryParse(result[(index + marker.Length)..].Trim(), out var code) ? 0 : code;
+        if (index < 0) return 0;
+        var value = result[(index + marker.Length)..].Split(',', '\r', '\n')[0].Trim();
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var code) ? code : 0;
+    }
+
+    private static string Decode(string value)
+    {
+        var base64 = value.Replace('-', '+').Replace('_', '/');
+        base64 = base64.PadRight((base64.Length + 3) / 4 * 4, '=');
+        return new UTF8Encoding(false, true).GetString(Convert.FromBase64String(base64));
     }
 
     internal static (string Serial, string State)[] ParseDeviceList(string output) =>

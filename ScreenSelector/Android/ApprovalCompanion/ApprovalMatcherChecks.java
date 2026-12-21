@@ -13,6 +13,10 @@ public final class ApprovalMatcherChecks {
         check(ApprovalListener.windowMillis(15) == 900000L, "maximum window");
         check(ApprovalListener.windowMillis(0) < 0 && ApprovalListener.windowMillis(16) < 0,
                 "out-of-range window");
+        check(ApprovalListener.isBonusText("1906 TL tutarındaki alışverişinizi 3D Secure ile onaylayınız."),
+                "BonusFlaş 3D Secure request");
+        check(!ApprovalListener.isBonusText("Kampanya bildirimlerini açın."),
+                "Unrelated BonusFlaş notification");
         System.out.println("PASS: Android e-Devlet notification action matching");
     }
 

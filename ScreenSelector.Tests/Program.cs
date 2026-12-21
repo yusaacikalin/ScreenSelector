@@ -19,6 +19,11 @@ internal static class Program
                 AutoApprovalChecks.Run();
                 return 0;
             }
+            if (args.Contains("--bonus-approvals"))
+            {
+                BonusApprovalChecks.Run();
+                return 0;
+            }
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             if (args.Contains("--translation") || args.Contains("--web-translation"))
@@ -40,6 +45,7 @@ internal static class Program
             }
             PhoneCodeChecks.Run();
             AutoApprovalChecks.Run();
+            BonusApprovalChecks.Run();
             if (!args.Contains("--skip-music")) MusicChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--music"))
             {

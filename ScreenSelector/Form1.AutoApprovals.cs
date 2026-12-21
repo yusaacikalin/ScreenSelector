@@ -30,7 +30,11 @@ public partial class Form1
         _autoApprovalsPage.AutoScroll = true;
         _autoApprovalsPage.Padding = new Padding(24, 14, 24, 28);
         _autoApprovalsPage.Visible = false;
-        _autoApprovalsPage.VisibleChanged += (_, _) => UpdateAutoApprovalMonitoring();
+        _autoApprovalsPage.VisibleChanged += (_, _) =>
+        {
+            UpdateAutoApprovalMonitoring();
+            UpdateBonusMonitoring();
+        };
         panelPages.Controls.Add(_autoApprovalsPage);
 
         var card = new Panel { BackColor = Color.White, Size = new Size(682, 514) };
@@ -88,6 +92,7 @@ public partial class Form1
             _settings.AutoApprovalPhoneSerial = _approvalSerial.Text.Trim();
             SaveSettings();
             _approvalPoll?.Cancel();
+            _bonusPoll?.Cancel();
         };
         card.Controls.Add(_approvalSerial);
 
@@ -101,11 +106,12 @@ public partial class Form1
         _installApprovalHelper.Click += async (_, _) => await InstallApprovalHelperAsync();
         card.Controls.Add(_installApprovalHelper);
         ApprovalText(card, new Label(),
-            "Kurulum, telefona yalnızca bildirim eylemleri için bir yardımcı yükler ve bildirim erişimi verir. Onay eylemi yoksa bildirim otomatik yanıtlanmaz.", 335);
+            "Kurulum, telefona bildirimleri okuyup onay eylemlerini çalıştırabilen bir yardımcı yükler. e-Devlet bildiriminin doğrudan onay eylemi yoksa otomatik yanıt verilmez.", 335);
         ApprovalText(card, new Label(),
             "Sabit eşleşme: https://giris.turkiye.gov.tr/Giris/ • Android paketi: tr.gov.turkiye.edevlet.kapisi", 391);
         ApprovalText(card, _approvalConnection, "ADB bağlantısı kontrol ediliyor…", 447);
         ApprovalText(card, _approvalActivity, "Otomatik onay kapalı.", 476);
+        ConfigureBonusApprovalsPage();
 
         components.Add(_approvalTimer);
         _approvalTimer.Tick += async (_, _) => await RefreshAutoApprovalsAsync();
@@ -125,6 +131,7 @@ public partial class Form1
         _approvalMinutes.Value = _settings.AutoApprovalMinutes;
         _enableAutoApprovals.Checked = _settings.AutoApproveEDevlet;
         _approvalActivity.Text = _settings.AutoApproveEDevlet ? "e-Devlet giriş ziyareti bekleniyor." : "Otomatik onay kapalı.";
+        LoadBonusApprovalSettings();
     }
 
     private void UpdateAutoApprovalMonitoring()
@@ -240,5 +247,6 @@ public partial class Form1
         _autoApprovalsClosed = true;
         _approvalTimer.Stop();
         _approvalPoll?.Cancel();
+        CloseBonusApprovals();
     }
 }

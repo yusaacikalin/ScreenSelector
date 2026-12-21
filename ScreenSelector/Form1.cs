@@ -322,6 +322,7 @@ namespace ScreenSelector
             _settingsLoaded = true;
             UpdatePhoneCodeMonitoring();
             UpdateAutoApprovalMonitoring();
+            UpdateBonusMonitoring();
 
             RegisterCurrentHotkey(showError: true);
             RegisterTranslateHotkey(showError: true);

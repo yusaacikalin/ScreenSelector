@@ -36,6 +36,7 @@ public sealed class AppSettings
     public bool CopyPhoneCodes { get; set; }
     public bool DismissPhoneCodeNotification { get; set; } = true;
     public bool AutoApproveEDevlet { get; set; }
+    public bool ShowBonusFlashApprovals { get; set; }
     public string AutoApprovalPhoneSerial { get; set; } = string.Empty;
     public int AutoApprovalMinutes
     {
