@@ -49,15 +49,20 @@ internal static class PhoneCodeChecks
             "Sender settings were parsed incorrectly.");
         var oldSettings = JsonSerializer.Deserialize<AppSettings>("""{"CopyPhoneCodes":true}""");
         Require(oldSettings?.PhoneCodeNotificationSeconds == 4, "Existing settings did not get the four-second default.");
-        var customSettings = new AppSettings { PhoneCodeNotificationSeconds = 12 };
-        Require(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(customSettings))?.PhoneCodeNotificationSeconds == 12,
-            "The notification duration did not survive serialization.");
+        Require(oldSettings?.DismissPhoneCodeNotification == true, "The phone dismissal default was not applied.");
+        var customSettings = new AppSettings { PhoneCodeNotificationSeconds = 12, DismissPhoneCodeNotification = false };
+        var saved = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(customSettings));
+        Require(saved is { PhoneCodeNotificationSeconds: 12, DismissPhoneCodeNotification: false },
+            "Notification settings did not survive serialization.");
+        using var helper = typeof(AdbPhoneSms).Assembly.GetManifestResourceStream("DismissSmsNotification.dex");
+        Require(helper is not null && helper.ReadByte() == 'd' && helper.ReadByte() == 'e' && helper.ReadByte() == 'x',
+            "The Android notification helper was not embedded.");
         customSettings.PhoneCodeNotificationSeconds = int.MinValue;
         Require(customSettings.PhoneCodeNotificationSeconds == 1, "An invalid low duration was not clamped.");
         customSettings.PhoneCodeNotificationSeconds = int.MaxValue;
         Require(customSettings.PhoneCodeNotificationSeconds == 60, "An invalid high duration was not clamped.");
 
-        Console.WriteLine("PASS: SMS code formats, ambiguity, sender settings, notification duration and ADB response parsing");
+        Console.WriteLine("PASS: SMS formats, sender settings, phone notification settings, Android helper and ADB parsing");
     }
 
     internal static async Task ProbeConnectedPhoneAsync()

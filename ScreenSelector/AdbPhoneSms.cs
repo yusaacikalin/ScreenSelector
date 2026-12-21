@@ -41,7 +41,7 @@ internal sealed class AdbPhoneSms(string executable)
 
     internal async Task<(string? Serial, string Status)> FindPhoneAsync(CancellationToken cancellationToken)
     {
-        var output = await RunAsync(cancellationToken, "devices").ConfigureAwait(false);
+        var output = await RunAsync(cancellationToken, ["devices"]).ConfigureAwait(false);
         var phones = ParseDeviceList(output);
         var ready = phones.Where(phone => phone.State == "device").ToArray();
 
@@ -56,11 +56,11 @@ internal sealed class AdbPhoneSms(string executable)
 
     internal async Task<long> ReadPhoneTimeAsync(string serial, CancellationToken cancellationToken)
     {
-        var output = await RunAsync(cancellationToken, "-s", serial, "shell", "date +%s%3N").ConfigureAwait(false);
+        var output = await QueryAsync(serial, "date +%s%3N", cancellationToken).ConfigureAwait(false);
         if (output.Length == 13 && long.TryParse(output, NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds))
             return milliseconds;
 
-        output = await RunAsync(cancellationToken, "-s", serial, "shell", "date +%s").ConfigureAwait(false);
+        output = await QueryAsync(serial, "date +%s", cancellationToken).ConfigureAwait(false);
         if (long.TryParse(output, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds is > 0 and < 253402300800)
             return seconds * 1000 + 999;
         throw new IOException("Telefonun saati okunamadı.");
@@ -81,6 +81,34 @@ internal sealed class AdbPhoneSms(string executable)
         if (output == EmptyQuery) return null;
         if (output.StartsWith(BodyPrefix, StringComparison.Ordinal)) return output[BodyPrefix.Length..];
         throw new IOException("SMS içeriği ADB üzerinden alınamadı.");
+    }
+
+    internal async Task<bool> TryDismissNotificationAsync(string serial, PhoneSms message, string body,
+        CancellationToken cancellationToken)
+    {
+        // Only the helper goes to disk. SMS text travels via stdin, never as a shell argument.
+        const string command = """
+            file=$(mktemp /data/local/tmp/screenselector.XXXXXXXX) || exit 1
+            trap 'rm -f "$file"' EXIT
+            IFS= read -r dex && printf %s "$dex" | base64 -d > "$file" &&
+              chmod 400 "$file" && CLASSPATH="$file" app_process /system/bin DismissSmsNotification
+            """;
+        try
+        {
+            using var stream = typeof(AdbPhoneSms).Assembly.GetManifestResourceStream("DismissSmsNotification.dex");
+            if (stream is null) return false;
+            var dex = new byte[stream.Length];
+            stream.ReadExactly(dex);
+            var input = FormattableString.Invariant($"{Convert.ToBase64String(dex)}\n{message.ReceivedAt}\n{message.Sender}\n{body}");
+            var result = await RunAsync(cancellationToken, ["-s", serial, "shell", "-T", command.ReplaceLineEndings("\n")], input)
+                .ConfigureAwait(false);
+            return result == "dismissed";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TimeoutException or Win32Exception)
+        {
+            // A failed dismissal must never retry a successful clipboard copy.
+            return false;
+        }
     }
 
     internal static (string Serial, string State)[] ParseDeviceList(string output) =>
@@ -108,9 +136,9 @@ internal sealed class AdbPhoneSms(string executable)
     }
 
     private Task<string> QueryAsync(string serial, string command, CancellationToken cancellationToken) =>
-        RunAsync(cancellationToken, "-s", serial, "shell", command);
+        RunAsync(cancellationToken, ["-s", serial, "shell", command]);
 
-    private async Task<string> RunAsync(CancellationToken cancellationToken, params string[] arguments)
+    private async Task<string> RunAsync(CancellationToken cancellationToken, string[] arguments, string? input = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -120,6 +148,8 @@ internal sealed class AdbPhoneSms(string executable)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            RedirectStandardInput = input is not null,
+            StandardInputEncoding = input is null ? null : new UTF8Encoding(false),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
@@ -132,6 +162,11 @@ internal sealed class AdbPhoneSms(string executable)
         {
             var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
             var errorTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            if (input is not null)
+            {
+                await process.StandardInput.WriteAsync(input.AsMemory(), timeout.Token).ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
             await Task.WhenAll(outputTask, errorTask, process.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
 
             var output = outputTask.Result.TrimEnd('\r', '\n');

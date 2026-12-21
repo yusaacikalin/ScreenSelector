@@ -30,6 +30,7 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
     public bool CopyPhoneCodes { get; set; }
+    public bool DismissPhoneCodeNotification { get; set; } = true;
     public string PhoneCodeSenders { get; set; } = string.Empty;
     public int PhoneCodeNotificationSeconds
     {

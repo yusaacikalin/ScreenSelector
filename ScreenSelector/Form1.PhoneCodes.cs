@@ -9,6 +9,7 @@ public partial class Form1
     private readonly Button _phoneCodesNav = new() { Name = "btnNavPhoneCodes" };
     private readonly FlowLayoutPanel _phoneCodesPage = new() { Name = "pagePhoneCodes" };
     private readonly CheckBox _copyPhoneCodes = new();
+    private readonly CheckBox _dismissPhoneCodeNotification = new();
     private readonly NumericUpDown _phoneCodeNotificationDuration = new();
     private readonly TextBox _phoneCodeSenders = new();
     private readonly Label _phoneCodeConnection = new();
@@ -51,14 +52,28 @@ public partial class Form1
         _copyPhoneCodes.CheckedChanged += (_, _) => PhoneCodeSettingChanged();
         card.Controls.Add(_copyPhoneCodes);
 
-        var durationLabel = new Label { TabIndex = 1 };
-        StyleFieldLabel(durationLabel, "Bildirim süresi (saniye)", 28, 154);
+        _dismissPhoneCodeNotification.AutoSize = true;
+        _dismissPhoneCodeNotification.Font = _copyPhoneCodes.Font;
+        _dismissPhoneCodeNotification.Location = new Point(282, 107);
+        _dismissPhoneCodeNotification.TabIndex = 1;
+        _dismissPhoneCodeNotification.Text = "Kopyalayınca telefondaki bildirimi kapat";
+        _dismissPhoneCodeNotification.CheckedChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            _settings.DismissPhoneCodeNotification = _dismissPhoneCodeNotification.Checked;
+            SaveSettings();
+            if (!_settings.DismissPhoneCodeNotification) _phoneCodePoll?.Cancel();
+        };
+        card.Controls.Add(_dismissPhoneCodeNotification);
+
+        var durationLabel = new Label { TabIndex = 2 };
+        StyleFieldLabel(durationLabel, "PC bildirimi (saniye)", 28, 154);
         card.Controls.Add(durationLabel);
         _phoneCodeNotificationDuration.SetBounds(183, 149, 70, 29);
         _phoneCodeNotificationDuration.Font = new Font("Segoe UI", 10);
         _phoneCodeNotificationDuration.Minimum = AppSettings.MinPhoneCodeNotificationSeconds;
         _phoneCodeNotificationDuration.Maximum = AppSettings.MaxPhoneCodeNotificationSeconds;
-        _phoneCodeNotificationDuration.TabIndex = 2;
+        _phoneCodeNotificationDuration.TabIndex = 3;
         _phoneCodeNotificationDuration.AccessibleName = durationLabel.Text;
         _phoneCodeNotificationDuration.ValueChanged += (_, _) =>
         {
@@ -68,14 +83,14 @@ public partial class Form1
         };
         card.Controls.Add(_phoneCodeNotificationDuration);
 
-        var senderLabel = new Label { TabIndex = 3 };
+        var senderLabel = new Label { TabIndex = 4 };
         StyleFieldLabel(senderLabel, "Göndericiler (isteğe bağlı)", 28, 198);
         card.Controls.Add(senderLabel);
         _phoneCodeSenders.SetBounds(28, 222, 620, 29);
         _phoneCodeSenders.Font = new Font("Segoe UI", 10);
         _phoneCodeSenders.BorderStyle = BorderStyle.FixedSingle;
         _phoneCodeSenders.BackColor = Color.FromArgb(247, 248, 252);
-        _phoneCodeSenders.TabIndex = 4;
+        _phoneCodeSenders.TabIndex = 5;
         _phoneCodeSenders.AccessibleName = senderLabel.Text;
         _phoneCodeSenders.PlaceholderText = "BANKAADI, VPN, +905…";
         _phoneCodeSenders.TextChanged += (_, _) =>
@@ -111,6 +126,8 @@ public partial class Form1
     {
         _phoneCodeSenders.Text = _settings.PhoneCodeSenders;
         _phoneCodeNotificationDuration.Value = _settings.PhoneCodeNotificationSeconds;
+        _dismissPhoneCodeNotification.Checked = _settings.DismissPhoneCodeNotification;
+        _dismissPhoneCodeNotification.Enabled = _settings.CopyPhoneCodes;
         _copyPhoneCodes.Checked = _settings.CopyPhoneCodes;
         _phoneCodeActivity.Text = _settings.CopyPhoneCodes ? "Yeni bir doğrulama kodu bekleniyor." : "Otomatik kopyalama kapalı.";
     }
@@ -119,6 +136,7 @@ public partial class Form1
     {
         if (_loadingSettings) return;
         _settings.CopyPhoneCodes = _copyPhoneCodes.Checked;
+        _dismissPhoneCodeNotification.Enabled = _settings.CopyPhoneCodes;
         SaveSettings();
         _phoneCodeActivity.Text = _settings.CopyPhoneCodes ? "Yeni bir doğrulama kodu bekleniyor." : "Otomatik kopyalama kapalı.";
         if (!_settings.CopyPhoneCodes)
@@ -180,6 +198,12 @@ public partial class Form1
             _phoneCodeInbox.MarkCopied(code.Value.Message);
             _phoneCodeActivity.Text = $"Son kod panoya kopyalandı ({DateTime.Now:t}).";
             ShowPhoneCodeToast();
+            if (_settings.DismissPhoneCodeNotification)
+            {
+                var dismissed = await adb.TryDismissNotificationAsync(serial, code.Value.Message, code.Value.Body, poll.Token);
+                poll.Token.ThrowIfCancellationRequested();
+                _phoneCodeActivity.Text += dismissed ? " Telefon bildirimi kapatıldı." : " Telefon bildirimi kapatılmadı.";
+            }
         }
         catch (OperationCanceledException) when (poll.IsCancellationRequested) { }
         catch (Win32Exception)

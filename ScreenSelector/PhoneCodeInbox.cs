@@ -11,7 +11,7 @@ internal sealed class PhoneCodeInbox(string serial, long phoneTimeAtStart)
 
     internal string Serial => serial;
 
-    internal async Task<(PhoneSms Message, string Code)?> FindLatestAsync(AdbPhoneSms adb, string? senderFilter,
+    internal async Task<(PhoneSms Message, string Code, string Body)?> FindLatestAsync(AdbPhoneSms adb, string? senderFilter,
         CancellationToken cancellationToken)
     {
         var since = phoneTimeAtStart + _elapsed.ElapsedMilliseconds - MessageLifetimeMilliseconds;
@@ -26,8 +26,7 @@ internal sealed class PhoneCodeInbox(string serial, long phoneTimeAtStart)
                 continue;
 
             var body = await adb.ReadBodyAsync(serial, message.Id, cancellationToken).ConfigureAwait(false);
-            var code = body is null ? null : PhoneCodeParser.Find(body);
-            if (code is not null) return (message, code);
+            if (body is not null && PhoneCodeParser.Find(body) is { } code) return (message, code, body);
             _examined.Add(message.Id);
         }
         return null;
