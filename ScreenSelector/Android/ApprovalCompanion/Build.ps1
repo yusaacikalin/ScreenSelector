@@ -19,7 +19,15 @@ New-Item -ItemType Directory -Force -Path $classes | Out-Null
 if ($LASTEXITCODE) { throw 'Java compilation failed' }
 & "$Jdk\bin\java.exe" -cp "$classes;$androidJar" com.screenselector.approvals.ApprovalMatcherChecks
 if ($LASTEXITCODE) { throw 'Android matching checks failed' }
-& "$Jdk\bin\java.exe" -cp "$buildTools\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib $androidJar --output $work "$classes\com\screenselector\approvals\ApprovalListener.class" "$classes\com\screenselector\approvals\ApprovalReceiver.class"
+$classFiles = @(Get-ChildItem -LiteralPath "$classes\com\screenselector\approvals" -Filter '*.class' |
+    Where-Object Name -ne 'ApprovalMatcherChecks.class' |
+    Select-Object -ExpandProperty FullName)
+foreach ($nested in @('ApprovalListener$BonusCandidate.class', 'ApprovalListener$BonusPreview.class')) {
+    if (-not ($classFiles | Where-Object { [System.IO.Path]::GetFileName($_) -eq $nested })) {
+        throw "Required Android class missing: $nested"
+    }
+}
+& "$Jdk\bin\java.exe" -cp "$buildTools\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib $androidJar --output $work $classFiles
 if ($LASTEXITCODE) { throw 'DEX compilation failed' }
 $base = Join-Path $work 'base.apk'
 & "$buildTools\aapt2.exe" link -o $base --manifest "$PSScriptRoot\AndroidManifest.xml" -I $androidJar
