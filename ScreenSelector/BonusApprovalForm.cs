@@ -38,12 +38,12 @@ internal sealed class BonusApprovalForm : Form
             Location = new Point(24, 84), Size = new Size(526, 113), TabStop = false
         };
         Controls.Add(body);
-        _status.Text = "Yalnızca “Telefonda onayla” düğmesine basarsanız eylem gönderilir. BonusFlaş ek doğrulama isteyebilir.";
+        _status.Text = "Bu düğme BonusFlaş onay ekranını açar. İşlemi telefonda tamamlayın.";
         _status.SetBounds(24, 208, 526, 38);
         _status.ForeColor = Color.FromArgb(70, 78, 98);
         Controls.Add(_status);
 
-        _approve.Text = "Telefonda onayla";
+        _approve.Text = "Telefonda sürdür";
         _approve.SetBounds(294, 263, 156, 36);
         _approve.BackColor = Color.FromArgb(34, 112, 84);
         _approve.ForeColor = Color.White;
@@ -55,13 +55,13 @@ internal sealed class BonusApprovalForm : Form
             _approve.Enabled = false;
             _dismiss.Enabled = false;
             _status.Text = "Telefona onay gönderiliyor…";
-            try { _status.Text = await approve(); }
-            catch (Exception) { _status.Text = "Onay gönderilemedi; isteği telefondan kontrol edin."; }
+            Hide();
+            try { await approve(); }
+            catch (Exception) { }
             finally
             {
                 _busy = false;
-                _dismiss.Text = "Kapat";
-                _dismiss.Enabled = true;
+                Close();
             }
         };
         Controls.Add(_approve);

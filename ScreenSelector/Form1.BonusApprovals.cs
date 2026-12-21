@@ -11,6 +11,8 @@ public partial class Form1
     private CancellationTokenSource? _bonusPoll;
     private BonusApprovalForm? _bonusPrompt;
     private string? _bonusDisplayedToken;
+    private string? _bonusLastAction;
+    private DateTimeOffset? _bonusLastActionAt;
     private bool _bonusClosed;
 
     private void ConfigureBonusApprovalsPage()
@@ -21,7 +23,7 @@ public partial class Form1
         StyleCardTitle(title, "BonusFlaş mobil onayı", 28, 20);
         card.Controls.Add(title);
         ApprovalText(card, new Label(),
-            "3D Secure alışveriş bildiriminin tutarı ve işyeri bilgisini bilgisayarda gösterir. Yalnızca bu pencerede onay verirseniz telefondaki Onayla eylemi çalıştırılır.", 55);
+            "3D Secure alışveriş bildiriminin tutarı ve işyeri bilgisini bilgisayarda gösterir. Telefonda sürdür seçildiğinde BonusFlaş açılır; işlem uygulamada tamamlanır.", 55);
         _enableBonusApprovals.AutoSize = true;
         _enableBonusApprovals.Font = new Font("Segoe UI Semibold", 10);
         _enableBonusApprovals.Location = new Point(28, 117);
@@ -86,6 +88,12 @@ public partial class Form1
             if (!_settings.ShowBonusFlashApprovals || serial != _settings.AutoApprovalPhoneSerial) return;
             if (notice is null)
             {
+                if (_bonusLastActionAt is not null &&
+                    DateTimeOffset.Now - _bonusLastActionAt < TimeSpan.FromMinutes(5))
+                {
+                    _bonusActivity.Text = _bonusLastAction ?? string.Empty;
+                    return;
+                }
                 _bonusActivity.Text = state switch
                 {
                     3 => "Telefon yardımcısının bildirim erişimi yok.",
@@ -120,31 +128,39 @@ public partial class Form1
     private async Task<string> ApproveBonusFromComputerAsync(string serial, string token)
     {
         if (!_settings.ShowBonusFlashApprovals || serial != _settings.AutoApprovalPhoneSerial)
-            return "Ayarlar değişti; onay gönderilmedi.";
+            return ReportBonus("Ayarlar değişti; onay gönderilmedi.");
         try
         {
             var adb = AdbPhoneSms.Find();
-            if (adb is null) return "ADB bulunamadı; onay gönderilmedi.";
+            if (adb is null) return ReportBonus("ADB bulunamadı; onay gönderilmedi.");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             var (connected, status) = await adb.FindPhoneAsync(timeout.Token);
-            if (connected != serial) return status;
+            if (connected != serial) return ReportBonus(status);
             var result = await adb.ApproveBonusAsync(serial, token, timeout.Token);
             var message = result switch
             {
                 1 => "Telefondaki Onayla eylemi açıldı ve bildirim kaldırıldı. Ödeme sonucunu bankadan kontrol edin.",
                 6 => "Telefondaki Onayla eylemi açıldı; bildirim kaldırılamadı. Ödeme sonucunu bankadan kontrol edin.",
+                7 => "BonusFlaş açıldı. İşlemi telefondaki onay ekranında tamamlayın; ScreenSelector bildirimi kaldırmadı.",
                 2 => "İstek değişti veya süresi doldu; onay gönderilmedi.",
                 3 => "Telefon yardımcısının bildirim erişimi yok; onay gönderilmedi.",
                 _ => "Telefondaki onay eylemi çalıştırılamadı."
             };
-            _bonusActivity.Text = message;
-            return message;
+            return ReportBonus(message);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException
                                      or Win32Exception or OperationCanceledException)
         {
-            return "Onay gönderilemedi: " + ex.Message;
+            return ReportBonus("Onay gönderilemedi: " + ex.Message);
         }
+    }
+
+    private string ReportBonus(string message)
+    {
+        _bonusLastAction = message;
+        _bonusLastActionAt = DateTimeOffset.Now;
+        _bonusActivity.Text = message;
+        return message;
     }
 
     private void CloseBonusApprovals()

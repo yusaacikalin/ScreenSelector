@@ -58,7 +58,7 @@ public final class ApprovalListener extends NotificationListenerService {
         if (!seen.edit().putBoolean(marker, true).commit()) return 5;
         try {
             selected.actionIntent.send();
-        } catch (PendingIntent.CanceledException | SecurityException ex) {
+        } catch (PendingIntent.CanceledException | SecurityException | IllegalArgumentException ex) {
             seen.edit().remove(marker).commit();
             return 5;
         }
@@ -166,12 +166,14 @@ public final class ApprovalListener extends NotificationListenerService {
         SharedPreferences seen = getSharedPreferences("sent", MODE_PRIVATE);
         if (seen.getBoolean(match.seenKey, false) || !seen.edit().putBoolean(match.seenKey, true).commit()) return 2;
         try {
+            boolean opensActivity = match.action.actionIntent.isActivity();
             Bundle options = null;
             if (Build.VERSION.SDK_INT >= 34)
                 options = ActivityOptions.makeBasic()
                         .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
                         .toBundle();
             match.action.actionIntent.send(this, 0, null, null, null, null, options);
+            if (opensActivity) return 7; // BonusFlaş requires its own in-app approval step.
         } catch (PendingIntent.CanceledException | SecurityException ex) {
             seen.edit().remove(match.seenKey).commit();
             return 5;
