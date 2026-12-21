@@ -8,6 +8,12 @@ namespace ScreenSelector
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == LoginExtension.Origin)
+            {
+                LoginExtension.Forward(Console.OpenStandardInput(), Console.OpenStandardOutput());
+                return;
+            }
+
             // Lets setup open OAuth in an explicitly selected browser (including Codex's
             // in-app browser). Only the public authorization URL is printed, never tokens.
             if (args.Contains("--spotify-connect", StringComparer.OrdinalIgnoreCase))
@@ -22,7 +28,12 @@ namespace ScreenSelector
             }
 
             ApplicationConfiguration.Initialize();
-            try { Application.Run(new Form1(args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))); }
+            try
+            {
+                var form = new Form1(args.Contains("--minimized", StringComparer.OrdinalIgnoreCase));
+                if (args.Contains("--approvals", StringComparer.OrdinalIgnoreCase)) form.ShowApprovalsPage();
+                Application.Run(form);
+            }
             finally { GoogleTranslateWebsite.Shutdown(); }
         }
 

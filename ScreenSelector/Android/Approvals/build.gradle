@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.application' version '8.13.1'
+}
+
+android {
+    namespace 'app.screenselector.approvals'
+    compileSdk 36
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        applicationId 'app.screenselector.approvals'
+        minSdk 31
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    testOptions.unitTests.includeAndroidResources = true
+    // Conscrypt otherwise looks for "wındows" on Turkish Windows.
+    testOptions.unitTests.all { systemProperty 'user.language', 'en' }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16.1'
+}

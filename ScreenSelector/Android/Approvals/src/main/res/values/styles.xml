@@ -1,0 +1,6 @@
+<resources>
+    <style name="ApprovalTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F7FC</item>
+        <item name="android:colorAccent">#5946DB</item>
+    </style>
+</resources>

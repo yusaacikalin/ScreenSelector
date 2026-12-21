@@ -20,6 +20,8 @@ public sealed class AppSettings
     internal const int MinPhoneCodeNotificationSeconds = 1;
     internal const int MaxPhoneCodeNotificationSeconds = 60;
     private int _phoneCodeNotificationSeconds = DefaultPhoneCodeNotificationSeconds;
+    internal const int MaxApprovalMinutes = 3;
+    private int _approvalMinutes = MaxApprovalMinutes;
 
     public int SettingsSchema { get; set; } = 2;
     public Keys HotkeyKey { get; set; } = Keys.Space;
@@ -29,6 +31,13 @@ public sealed class AppSettings
     public string TranslateHotkeyLanguage { get; set; } = "tr";
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
+    public bool ShowEDevletApprovals { get; set; }
+    public bool DismissAfterApproval { get; set; } = true;
+    public int ApprovalMinutes
+    {
+        get => _approvalMinutes;
+        set => _approvalMinutes = Math.Clamp(value, 1, MaxApprovalMinutes);
+    }
     public bool CopyPhoneCodes { get; set; }
     public bool DismissPhoneCodeNotification { get; set; } = true;
     public string PhoneCodeSenders { get; set; } = string.Empty;
