@@ -111,6 +111,39 @@ internal sealed class AdbPhoneSms(string executable)
         }
     }
 
+    internal async Task InstallApprovalCompanionAsync(string serial, CancellationToken cancellationToken)
+    {
+        var apk = Path.Combine(Path.GetTempPath(), "ScreenSelectorApproval-" + Guid.NewGuid().ToString("N") + ".apk");
+        try
+        {
+            using (var resource = typeof(AdbPhoneSms).Assembly.GetManifestResourceStream("ApprovalCompanion.apk")
+                   ?? throw new IOException("Telefon onay yardımcısı uygulamada bulunamadı."))
+            using (var file = File.Create(apk))
+                await resource.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+            var installed = await RunAsync(cancellationToken, ["-s", serial, "install", "-r", apk],
+                timeoutWindow: TimeSpan.FromSeconds(45)).ConfigureAwait(false);
+            if (!installed.Contains("Success", StringComparison.Ordinal))
+                throw new IOException("Telefon onay yardımcısı yüklenemedi.");
+            await RunAsync(cancellationToken, ["-s", serial, "shell", "cmd notification allow_listener com.screenselector.approvals/.ApprovalListener"],
+                timeoutWindow: TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { File.Delete(apk); } catch (IOException) { }
+        }
+    }
+
+    internal async Task<int> CheckEDevletApprovalAsync(string serial, DateTimeOffset visit,
+        CancellationToken cancellationToken)
+    {
+        var command = FormattableString.Invariant(
+            $"am broadcast -a com.screenselector.approvals.CHECK -n com.screenselector.approvals/.ApprovalReceiver --el visit {visit.ToUnixTimeMilliseconds()}");
+        var result = await RunAsync(cancellationToken, ["-s", serial, "shell", command]).ConfigureAwait(false);
+        var marker = "result=";
+        var index = result.LastIndexOf(marker, StringComparison.Ordinal);
+        return index < 0 || !int.TryParse(result[(index + marker.Length)..].Trim(), out var code) ? 0 : code;
+    }
+
     internal static (string Serial, string State)[] ParseDeviceList(string output) =>
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.TrimEnd('\r').Split('\t', 2))
@@ -138,11 +171,12 @@ internal sealed class AdbPhoneSms(string executable)
     private Task<string> QueryAsync(string serial, string command, CancellationToken cancellationToken) =>
         RunAsync(cancellationToken, ["-s", serial, "shell", command]);
 
-    private async Task<string> RunAsync(CancellationToken cancellationToken, string[] arguments, string? input = null)
+    private async Task<string> RunAsync(CancellationToken cancellationToken, string[] arguments, string? input = null,
+        TimeSpan? timeoutWindow = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        timeout.CancelAfter(timeoutWindow ?? TimeSpan.FromSeconds(5));
 
         var startInfo = new ProcessStartInfo(executable)
         {

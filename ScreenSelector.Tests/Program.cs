@@ -14,6 +14,11 @@ internal static class Program
                 if (args.Contains("--phone-codes-adb")) PhoneCodeChecks.ProbeConnectedPhoneAsync().GetAwaiter().GetResult();
                 return 0;
             }
+            if (args.Contains("--auto-approvals"))
+            {
+                AutoApprovalChecks.Run();
+                return 0;
+            }
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             if (args.Contains("--translation") || args.Contains("--web-translation"))
@@ -34,6 +39,7 @@ internal static class Program
                 return 0;
             }
             PhoneCodeChecks.Run();
+            AutoApprovalChecks.Run();
             if (!args.Contains("--skip-music")) MusicChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--music"))
             {

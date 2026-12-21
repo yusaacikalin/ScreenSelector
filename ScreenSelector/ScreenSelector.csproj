@@ -13,12 +13,14 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ScreenSelector.Tests" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.15" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="Tesseract" Version="5.2.0" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Android\DismissSmsNotification.dex" LogicalName="DismissSmsNotification.dex" />
+    <EmbeddedResource Include="Android\ApprovalCompanion.apk" LogicalName="ApprovalCompanion.apk" />
     <Content Include="tessdata\*.traineddata">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

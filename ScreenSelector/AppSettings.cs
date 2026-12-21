@@ -31,6 +31,8 @@ public sealed class AppSettings
     public bool StartMinimized { get; set; } = true;
     public bool CopyPhoneCodes { get; set; }
     public bool DismissPhoneCodeNotification { get; set; } = true;
+    public bool AutoApproveEDevlet { get; set; }
+    public string AutoApprovalPhoneSerial { get; set; } = string.Empty;
     public string PhoneCodeSenders { get; set; } = string.Empty;
     public int PhoneCodeNotificationSeconds
     {
