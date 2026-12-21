@@ -78,17 +78,13 @@ namespace ScreenSelector
             ConfigureNavButton(btnNavTranslation, "文  Çeviri", 178, sidebarText, sidebarBackground);
             ConfigureNavButton(btnNavMusic, "♫  Şarkı", 230, sidebarText, sidebarBackground);
             ConfigureNavButton(_phoneCodesNav, "▤  Telefon Kodları", 282, sidebarText, sidebarBackground);
-            ConfigureNavButton(_approvalsNav, "✓  Otomatik Bildirim\n     Onayları", 334, sidebarText, sidebarBackground);
-            _approvalsNav.AccessibleName = ApprovalPageTitle;
-            ConfigureNavButton(btnNavSettings, "⚙  Ayarlar", 386, sidebarText, sidebarBackground);
+            ConfigureNavButton(btnNavSettings, "⚙  Ayarlar", 334, sidebarText, sidebarBackground);
             btnNavSelection.TabIndex = 0;
             btnNavTranslation.TabIndex = 1;
             btnNavMusic.TabIndex = 2;
             _phoneCodesNav.TabIndex = 3;
-            _approvalsNav.TabIndex = 4;
-            btnNavSettings.TabIndex = 5;
+            btnNavSettings.TabIndex = 4;
             ConfigurePhoneCodesPage();
-            ConfigureApprovalsPage();
 
             StyleCardTitle(lblHotkeyTitle, "Seçim kısayolu", 28, 20);
             StyleFieldLabel(lblShortcutLabel, "Etkin kısayol", 345, 65);
@@ -317,11 +313,9 @@ namespace ScreenSelector
             txtTranslateShortcut.Text = FormatShortcut(_settings.TranslateHotkeyModifiers, _settings.TranslateHotkeyKey);
             LoadMusicSettings();
             LoadPhoneCodeSettings();
-            LoadApprovalSettings();
             _loadingSettings = false;
             _settingsLoaded = true;
             UpdatePhoneCodeMonitoring();
-            if (_settings.ShowEDevletApprovals) UpdateApprovalMonitoring();
 
             RegisterCurrentHotkey(showError: true);
             RegisterTranslateHotkey(showError: true);
@@ -702,7 +696,7 @@ namespace ScreenSelector
             page.BringToFront();
             panelPages.ResumeLayout(true);
 
-            foreach (var button in new[] { btnNavSelection, btnNavTranslation, btnNavMusic, _phoneCodesNav, _approvalsNav, btnNavSettings })
+            foreach (var button in new[] { btnNavSelection, btnNavTranslation, btnNavMusic, _phoneCodesNav, btnNavSettings })
             {
                 var selected = button == navigationButton;
                 button.BackColor = selected ? Color.FromArgb(45, 51, 77) : Color.FromArgb(20, 24, 38);
@@ -757,7 +751,6 @@ namespace ScreenSelector
             NativeMethods.UnregisterHotKey(Handle, TranslateHotkeyId);
             CloseMusicServices();
             ClosePhoneCodes();
-            StopApprovalMonitoring();
             _selectionSession?.Dispose();
             _selectionSession = null;
             notifyIcon.Visible = false;

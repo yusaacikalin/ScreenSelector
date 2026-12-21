@@ -8,9 +8,8 @@ internal static class Program
     {
         try
         {
-            if (args.Contains("--approvals") || args.Contains("--phone-codes") || args.Contains("--phone-codes-adb"))
+            if (args.Contains("--phone-codes") || args.Contains("--phone-codes-adb"))
             {
-                ApprovalChecks.RunAsync().GetAwaiter().GetResult();
                 PhoneCodeChecks.Run();
                 if (args.Contains("--phone-codes-adb")) PhoneCodeChecks.ProbeConnectedPhoneAsync().GetAwaiter().GetResult();
                 return 0;
@@ -34,7 +33,6 @@ internal static class Program
                 MusicChecks.CheckLiveSpotifyAsync().GetAwaiter().GetResult();
                 return 0;
             }
-            ApprovalChecks.RunAsync().GetAwaiter().GetResult();
             PhoneCodeChecks.Run();
             if (!args.Contains("--skip-music")) MusicChecks.RunAsync().GetAwaiter().GetResult();
             if (args.Contains("--music"))

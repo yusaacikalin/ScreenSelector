@@ -11,7 +11,6 @@ internal sealed record PhoneSms(long Id, long ReceivedAt, string Sender);
 
 internal sealed class AdbPhoneSms(string executable)
 {
-    internal string Executable => executable;
     private const string EmptyQuery = "No result found.";
     private const string BodyPrefix = "Row: 0 body=";
     private static readonly Regex InboxRow = new(@"^Row: \d+ _id=(\d+), date=(\d+), address=(.*)$");
@@ -139,12 +138,11 @@ internal sealed class AdbPhoneSms(string executable)
     private Task<string> QueryAsync(string serial, string command, CancellationToken cancellationToken) =>
         RunAsync(cancellationToken, ["-s", serial, "shell", command]);
 
-    internal async Task<string> RunAsync(CancellationToken cancellationToken, string[] arguments, string? input = null,
-        int timeoutSeconds = 5)
+    private async Task<string> RunAsync(CancellationToken cancellationToken, string[] arguments, string? input = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
 
         var startInfo = new ProcessStartInfo(executable)
         {
@@ -175,7 +173,7 @@ internal sealed class AdbPhoneSms(string executable)
             var error = errorTask.Result;
             if (!output.StartsWith(BodyPrefix, StringComparison.Ordinal) &&
                 (IsPermissionError(output) || IsPermissionError(error)))
-                throw new UnauthorizedAccessException("Android bu ADB işlemine izin vermedi.");
+                throw new UnauthorizedAccessException("Android, ADB üzerinden SMS erişimine izin vermedi.");
             if (process.ExitCode != 0)
                 throw new IOException("ADB isteği tamamlanamadı. Telefonun bağlantısını kontrol edin.");
             return output;
